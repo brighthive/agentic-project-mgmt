@@ -85,6 +85,43 @@ A data team declares source tables, key columns, upstream quality expectations, 
 | Enforce upstream contracts only in dbt (`dbt_test_gate`) | Single engine | Non-dbt SQL pipelines and raw pre-load ingestion checks get zero coverage | Dual enforcement covers raw sources (`PRE_ELT` GX) and dbt layers (`_sources.yml` + model contracts) from one spec |
 | LLM-judged schema conformance in `dq-agent` | No parser code | Non-deterministic, token-heavy, cannot generate deterministic dbt contracts | Schema and GX conformance must be deterministic |
 
+## Fix and Improve Once Live
+
+A gate that only says "failed" leaves the data team guessing. Every violation the gate reports is a **finding** that says what broke and how to fix it.
+
+**1. The author writes the fix next to the check.** In the Project Spec, an upstream quality bullet may carry its own guidance:
+
+```markdown
+## Upstream quality
+- student_id is never null — fix: backfill missing ids from the SIS export before load
+- email format checked pre-ELT
+```
+
+Accepted separators: `— fix:`, `- fix:`, `; remediation:`, `| on failure:`, `— if it fails:`. Platform-core stores the guided checks on the gate step as `agentPayload.fixGuidance: [{ check, fix }]`.
+
+**2. The gate reports typed findings.** Each finding in the step result (`aiExplanation`) and the `PipelineHealthSignal` has this shape:
+
+```json
+{ "kind": "rule_failed", "fqn": "sis.raw_students", "column": "student_id",
+  "expected": "not null", "actual": "2 rule(s) failed",
+  "suggested_fix": "backfill missing ids from the SIS export before load",
+  "fix_source": "spec" }
+```
+
+When the spec gives no guidance for a finding, the gate uses the default for its kind (`fix_source: "default"`):
+
+| `kind` | Default suggested fix |
+|---|---|
+| `missing_column` | Add the column at the source, or remove it from the INPUT contract if it is no longer delivered |
+| `type_mismatch` | Cast at the source or in staging, or update the contract type if the change is intended |
+| `rule_failed` | Fix the offending rows at the source; if the rule is wrong, edit or pause it (`set_quality_rule_status`) |
+| `rule_error` | The rule could not run; check warehouse access and the rule's column name |
+| `asset_not_found` | Bind the step input to a cataloged table, or scan the warehouse so the table is cataloged |
+| `contract_not_found` | Create the INPUT schema in the workspace, or remove its name from the spec |
+| `introspection_failed` | The table's columns could not be read; check the warehouse connection and table name |
+
+**3. Improve over time.** Audit-first runs build a record (`QualityRuleExecution`) without blocking anyone. Once a check passes consistently, set `blockOnFailure: true` on the step to make it a hard gate. A check that keeps failing for a known reason gets its spec guidance updated, its rule edited or paused, or its contract changed. Then `sync_upstream_quality_to_dbt_tool` carries the result into dbt.
+
 ## Invariants (DbC)
 
 1. **INV-UQC-1 (Audit-First Gate Default)**: WHEN `upstream_quality_gate` executes without `blockOnFailure: true`, THE System SHALL persist `QualityRuleExecution` records and emit `PipelineHealthSignal`s on failure while completing the step with `SUCCESS` so downstream steps are not blocked unless configured.
@@ -96,6 +133,7 @@ A data team declares source tables, key columns, upstream quality expectations, 
 7. **INV-UQC-7 (Gate Always Reports)**: WHEN the gate evaluation raises, THE System SHALL still send a `FAILED` step callback so the step never stays `RUNNING`.
 8. **INV-UQC-8 (Exact Asset Resolution)**: Input FQNs SHALL resolve to a `DataAsset` by exact table-name match only (never substring), and warehouse introspection SHALL only run on FQN parts that are plain SQL identifiers.
 9. **INV-UQC-9 (Asset-Scoped dbt Sync)**: `sync_upstream_quality_to_dbt_tool` SHALL compile only the `PRE_ELT` rules bound to the synced table's asset, and SHALL return an error (never an invented contract) when the named `INPUT` schema does not exist.
+10. **INV-UQC-10 (Every Finding Says How To Fix It)**: Every gate violation SHALL be reported as a typed finding with a non-empty `suggested_fix`; spec-authored guidance (`fix_source: "spec"`) SHALL take precedence over the per-kind default.
 
 ## Acceptance Criteria (Gherkin)
 
