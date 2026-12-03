@@ -97,7 +97,7 @@ A gate that only says "failed" leaves the data team guessing. Every violation th
 - email format checked pre-ELT
 ```
 
-Accepted separators: `— fix:`, `- fix:`, `; remediation:`, `| on failure:`, `— if it fails:`. Platform-core stores the guided checks on the gate step as `agentPayload.fixGuidance: [{ check, fix }]`.
+The form is `- <check> — fix: <guidance>` (a plain ` - fix:` works too). Platform-core stores every check on the gate step as `agentPayload.checks: [{ check, fix }]`, with `fix: null` when the author gave none.
 
 **2. The gate reports typed findings.** Each finding in the step result (`aiExplanation`) and the `PipelineHealthSignal` has this shape:
 
