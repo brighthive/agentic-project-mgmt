@@ -58,7 +58,8 @@ A data team declares source tables, key columns, upstream quality expectations, 
 2. No deterministic `TargetSchema` (`INPUT`) conformance validator + GX/dbt contract compiler in `brightbot`.
 3. No runtime workflow tool in `brightbot/agents/workflow_agent/` executing `PRE_ELT` GX checks + `INPUT` schema validation with audit-first (`blockOnFailure: false` default) semantics.
 4. `spec_author_agent` cannot inspect upstream `PRE_ELT` GX rules and workspace `INPUT`/`OUTPUT` `TargetSchema`s while co-authoring specs.
-5. `dbt_agent_react` cannot draft dbt source tests and an enforced staging contract from upstream contracts (the agent then proposes the files through its existing GitHub tools).
+5. The gate connects to the workspace's default warehouse only. An input that lives on another warehouse of the same workspace is reported as `wrong_warehouse` and not checked, until the gate learns which warehouse each asset belongs to and passes it through to the rule run and the column read.
+6. `dbt_agent_react` cannot draft dbt source tests and an enforced staging contract from upstream contracts (the agent then proposes the files through its existing GitHub tools).
 
 ## Proposals / Solutions
 
@@ -119,6 +120,7 @@ When the spec gives no guidance for a finding, the gate uses the default for its
 | `asset_not_found` | Bind the step input to a cataloged table, or scan the warehouse so the table is cataloged |
 | `contract_not_found` | Create the INPUT schema in the workspace, or remove its name from the spec |
 | `introspection_failed` | The table's columns could not be read; check the warehouse connection and table name |
+| `wrong_warehouse` | The gate checks the workspace's default warehouse only; this table lives on another one, so it was not checked |
 
 **3. Improve over time.** Audit-first runs build a record (`QualityRuleExecution`) without blocking anyone. Once a check passes consistently, add `Block on failure: true` to the spec to make it a hard gate (the spec is the source of truth; re-applying it keeps the setting). A check that keeps failing for a known reason gets its spec guidance updated, its rule edited or paused, or its contract changed. Then `draft_upstream_dbt_checks` carries the result into dbt.
 
@@ -165,6 +167,13 @@ Feature: Upstream quality contracts and dual GX + dbt enforcement on Spec-Driven
     When the pipeline is proposed and applied
     Then no upstream_quality_gate step exists and no PRE_ELT QualityRule is created
     And upstream quality bullets remain in the downstream quality checks
+
+  Scenario: Input on a non-default warehouse is reported, not checked against the wrong one
+    Given a workspace whose default warehouse is Snowflake
+    And an input table cataloged on its Redshift warehouse
+    When the upstream_quality_gate step runs
+    Then the step reports one wrong_warehouse finding for that input
+    And no PRE_ELT rules or column reads run for it
 
   Scenario: Gate evaluation error still completes the step
     Given an applied upstream_quality_gate step
