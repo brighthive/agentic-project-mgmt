@@ -74,9 +74,10 @@ staging by hand and could not reach Azure at all (BH-1664 follow-up).
   approval-gated code could be staged without shipping. Making a merge deploy removes that.
   Recommendation: keep both triggers as asked, and give each repo a variable that turns the
   merge trigger off for a hold.
-- **What "Azure Brighthive-Basic" means as a target.** Today's Azure workflows deploy to the
-  `bh-demo` resource group, which `brighthive-deploy` treats as legacy. Confirm whether
-  staging on Azure is `bh-demo` for now or a new environment from `brighthive-deploy`.
+- **Azure target.** The subscription is decided: Brighthive-Basic. Still open: the resource
+  group and cluster inside it. Today's Azure workflows deploy to the `bh-demo` resource group,
+  which `brighthive-deploy` treats as legacy and forbids modifying. Confirm whether staging on
+  Azure uses `bh-demo` for now or a new group planned in `brighthive-deploy`.
 
 ## Where it lives
 
