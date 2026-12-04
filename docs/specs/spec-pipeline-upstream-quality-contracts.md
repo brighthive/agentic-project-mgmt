@@ -3,7 +3,9 @@ title: "Spec-Driven Pipelines — Upstream Quality Rules, Schema Contracts & Eng
 epic: "BH-1255"
 ticket: "BH-1664"
 author: "platform-team"
-status: "Approved"
+status: Partial
+roadmap: "gate, rules, signal and callback proven locally on Snowflake (2026-12-04); not on deployed staging until brightbot#1290 ships; non-default warehouses open (brightbot#1291)"
+last_reviewed: "2026-12-04"
 created: "2026-12-03"
 generates: "tickets"
 tags:
