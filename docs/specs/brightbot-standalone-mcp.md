@@ -2,7 +2,9 @@
 title: "Brightbot standalone MCP serving"
 epic: "AZ-101"
 author: "drchinca"
-status: "Draft"
+status: "Partial"
+roadmap: "serving path and container image merged in brightbot develop (#1215, #1236); Azure write caps #1238-#1242; not at hosted-product parity and excludes tools that need the agent stack (brighthive-deploy backlog AZ-101, AZ-113)"
+last_reviewed: "2026-12-04"
 created: "2026-11-11"
 generates: "tickets"
 tags: [mcp, azure, deployment]
