@@ -18,6 +18,7 @@
 | **Client alignment Oct 2026 — Loop + Nestlé, proposed epics/tickets, capacity** | `ALIGNMENT_2026-10.md` |
 | Nestlé Global trial room, six-week plan and division rollout | `trials/nestle/overview.md` |
 | Nestlé Azure private deployment — component status, blockers, redlines | `trials/nestle/AZURE_ARCHITECTURE.md` |
+| **Nestlé USA (NUSA) — R1–R12 requirements and state on Azure, P0, questions** | `trials/nestle/nusa/REQUIREMENTS_STATUS.md` |
 | Start a new lead | `_templates/LEAD.md` |
 | Start a new trial / POC | `_templates/TRIAL.md` |
 | Active paying customer profile | `_templates/CLIENT.md` |

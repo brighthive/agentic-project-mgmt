@@ -37,6 +37,7 @@ not a started trial or an approved global rollout.
 | Expansion across all agreed divisions | [Global rollout plan](global-rollout.md) |
 | Decisions, blockers and authoritative sources | [Decisions and evidence](decisions-and-evidence.md) |
 | Azure private deployment: what exists, blockers, proposed tickets | [Azure architecture alignment](AZURE_ARCHITECTURE.md) |
+| Nestlé USA (NUSA): R1–R12 requirements and where each stands on Azure | [NUSA requirements and status](nusa/REQUIREMENTS_STATUS.md) |
 | Jira epics and tickets, mapped to scorecard and journeys | [Tickets](tickets.md) |
 
 ## First decisions
