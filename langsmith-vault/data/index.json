@@ -7,7 +7,7 @@
       "env_var_names": [],
       "graph_aliases": {},
       "host": "https://api.host.langchain.com",
-      "latest_revision_id": "7c39abfa-b1d1-4294-8d8f-2e8bd5c20fd3",
+      "latest_revision_id": "bd3ecdb3-18b4-410b-85d3-0434c7a95e83",
       "name": "brightbot-develop",
       "secret_count": 61,
       "secret_names": [
@@ -73,7 +73,7 @@
         "_GITHUB_APP_ID",
         "_GITHUB_REPO_NAME"
       ],
-      "snapshot_at": "2026-12-11T03:05:54+00:00"
+      "snapshot_at": "2026-12-11T03:08:01+00:00"
     },
     {
       "deployment_id": "54d9fe6a-109f-41e4-9252-57861a039d13",
@@ -122,7 +122,7 @@
         "USER_POOL_CLIENT_ID",
         "USER_POOL_ID"
       ],
-      "snapshot_at": "2026-12-11T03:05:57+00:00"
+      "snapshot_at": "2026-12-11T03:08:04+00:00"
     },
     {
       "deployment_id": "32df2b19-d0d8-44fe-976b-4c19be964641",
@@ -131,7 +131,7 @@
       "env_var_names": [],
       "graph_aliases": {},
       "host": "https://api.host.langchain.com",
-      "latest_revision_id": "eb521516-7a0c-46b3-8081-bd26f8690d94",
+      "latest_revision_id": "45e17218-0f08-4d5f-9429-7377dbb50344",
       "name": "brightagent-azure-k8s",
       "secret_count": 91,
       "secret_names": [
@@ -227,7 +227,7 @@
         "_GITHUB_APP_ID",
         "_GITHUB_REPO_NAME"
       ],
-      "snapshot_at": "2026-12-11T03:05:54+00:00"
+      "snapshot_at": "2026-12-11T03:08:01+00:00"
     },
     {
       "deployment_id": "b9c5b470-9da5-4696-a858-f4adce0b6bad",
@@ -285,7 +285,7 @@
         "USER_POOL_CLIENT_ID",
         "USER_POOL_ID"
       ],
-      "snapshot_at": "2026-12-11T03:05:55+00:00"
+      "snapshot_at": "2026-12-11T03:08:03+00:00"
     },
     {
       "deployment_id": "38eb0bb4-d77d-46c3-a1af-54a45c1fe7cd",
@@ -331,7 +331,7 @@
         "USER_POOL_CLIENT_ID",
         "USER_POOL_ID"
       ],
-      "snapshot_at": "2026-12-11T03:05:57+00:00"
+      "snapshot_at": "2026-12-11T03:08:04+00:00"
     },
     {
       "deployment_id": "91cca14d-6128-4ad6-a01e-e5ce8c80520f",
@@ -400,7 +400,7 @@
         "WEBHOOK_SECRET",
         "WHITELISTED_LANGSMITH_API_KEYS"
       ],
-      "snapshot_at": "2026-12-11T03:05:56+00:00"
+      "snapshot_at": "2026-12-11T03:08:03+00:00"
     },
     {
       "deployment_id": "533e68f3-a671-40b9-aeba-003743af1a9a",
@@ -459,7 +459,7 @@
         "USER_POOL_CLIENT_ID",
         "USER_POOL_ID"
       ],
-      "snapshot_at": "2026-12-11T03:05:57+00:00"
+      "snapshot_at": "2026-12-11T03:08:04+00:00"
     },
     {
       "deployment_id": "08de2b24-df99-4321-8e39-081f8b2a109b",
@@ -503,7 +503,7 @@
         "USER_POOL_CLIENT_ID",
         "USER_POOL_ID"
       ],
-      "snapshot_at": "2026-12-11T03:05:58+00:00"
+      "snapshot_at": "2026-12-11T03:08:05+00:00"
     },
     {
       "deployment_id": "8e0d70b3-cd72-446c-875b-ce27576ec29d",
@@ -587,7 +587,7 @@
         "WEBHOOK_SECRET",
         "WHITELISTED_LANGSMITH_API_KEYS"
       ],
-      "snapshot_at": "2026-12-11T03:05:55+00:00"
+      "snapshot_at": "2026-12-11T03:08:02+00:00"
     },
     {
       "deployment_id": "f3848965-35c3-4d15-9939-8a4405ee5102",
@@ -687,7 +687,7 @@
         "WEBHOOK_SECRET",
         "WHITELISTED_LANGSMITH_API_KEYS"
       ],
-      "snapshot_at": "2026-12-11T03:05:55+00:00"
+      "snapshot_at": "2026-12-11T03:08:02+00:00"
     },
     {
       "deployment_id": "ca1dae94-2a5e-4736-9e3c-4c68815efd15",
@@ -763,8 +763,8 @@
         "_GITHUB_APP_ID",
         "_GITHUB_REPO_NAME"
       ],
-      "snapshot_at": "2026-12-11T03:05:56+00:00"
+      "snapshot_at": "2026-12-11T03:08:03+00:00"
     }
   ],
-  "generated_at": "2026-12-11T03:05:58+00:00"
+  "generated_at": "2026-12-11T03:08:05+00:00"
 }
