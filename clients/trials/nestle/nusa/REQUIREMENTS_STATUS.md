@@ -200,10 +200,12 @@ A ✅ with Proven on Azure "Partly" means the core of the capability has run on 
 
 | Stage | Status | What's there |
 |---|---|---|
-| Ingestion | 🟡 | **New:** pipelines built from a spec get a "Validate upstream sources" step before transforms. It checks source tables against an input contract (columns, types) and pre-transform rules, and every finding says how to fix it (platform-core #1456, #1457; brightbot #1279, #1280, #1290). It's behind a rollout flag, off by default, and records findings without blocking unless the spec asks it to. It runs when a Brighthive pipeline reads the data, not when ADF lands it |
+| Ingestion | 🟡 | **New:** pipelines built from a spec get a "Validate upstream sources" step before transforms. It checks source tables against an input contract (columns, types) and pre-transform rules, and every finding says how to fix it (platform-core #1456, #1457; brightbot #1279, #1280, #1290). It's behind a rollout flag, off by default, and records findings without blocking unless the spec asks it to. It runs when a Brighthive pipeline reads the data, not when ADF lands it. **The gate code is on brightbot `develop` only; the Azure agent deployment (`feat/deployment-profile`) gets it with the BH-1669 sync** |
 | Transformation | ✅ | Compile blocks broken pipelines; assertion steps run green (no PII leak, consent respected) |
 | Consumption | ✅ | PII masking on every agent read; MCP and analyst scoped to a project and fail closed (brightbot #1255); permission grid on every tool; **new** per-asset grants (platform-core #1474). Power BI isn't covered (see R11) |
 | Documentation | ❌ | Nothing yet checks docs against the data or the contract |
+
+**Next:** one shared table contract check, used by the pipeline gate, MCP, agents and scheduled checks ([spec](../../../../docs/specs/table-contract-check.md), BH-1669 to BH-1673).
 
 **Main gap:** one contract object: schema, completeness, freshness, PII and owner, defined once
 and checked by every stage. Today the pieces exist separately: input contracts, rules, assertions
