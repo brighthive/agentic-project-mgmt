@@ -30,6 +30,11 @@ pipeline reads is never checked, and agents and people can't ask for the check.
 This spec turns it into one call, "check this table against its contract at this stage", used by
 four callers.
 
+**MCP first.** The MCP tools (`check_table_contract`, `bind_table_contract`) are the primary surface:
+corporate agents (Claude Code, Codex, NestléGPT) and people reach Brighthive through them. The BrightAgent
+agent tool and the skill are thin layers that call the same function and teach agents to use the MCP tools;
+the pipeline gate and scheduled checks reuse the same call underneath.
+
 ```mermaid
 flowchart LR
   G[Pipeline gate step] --> C
