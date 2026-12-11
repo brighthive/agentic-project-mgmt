@@ -5,9 +5,9 @@
   "env_var_names": [],
   "graph_aliases": {},
   "host": "https://api.host.langchain.com",
-  "latest_revision_id": "98bfa7bb-c871-4a07-a0ee-85dbf092d877",
+  "latest_revision_id": "3d92ab78-cd17-480d-b772-11211df392eb",
   "name": "brightagent-staging",
-  "secret_count": 81,
+  "secret_count": 86,
   "secret_names": [
     "ANTHROPIC_API_KEY",
     "AWS_ACCESS_KEY_ID",
@@ -20,6 +20,10 @@
     "BB_EMIT_ARTIFACT_ENVELOPE",
     "BH_API_URL",
     "BH_MCP_AUTH_SERVER_URL",
+    "BH_MCP_MUTATION_STORE",
+    "BH_MCP_MUTATION_STORE_READY",
+    "BH_MCP_MUTATION_TABLE_NAME",
+    "BH_MCP_MUTATION_TTL_SECONDS",
     "BH_MCP_RESOURCE_URL",
     "BH_PASSWORD",
     "BH_USERNAME",
@@ -44,6 +48,7 @@
     "FEATURE_FLAG_MCP_GENERATION_TOOLS",
     "FEATURE_FLAG_MCP_PROJECT_WRITE_TOOLS",
     "FEATURE_FLAG_MCP_QUALITY_TOOLS",
+    "FEATURE_FLAG_MCP_SCHEDULING_WRITE_TOOLS",
     "FEATURE_FLAG_MCP_SOURCE_READ_TOOLS",
     "FEATURE_FLAG_MCP_SOURCE_WRITE_TOOLS",
     "FEATURE_FLAG_MCP_WORKSPACE_TOOLS",
@@ -91,5 +96,5 @@
     "WEBHOOK_SECRET",
     "WHITELISTED_LANGSMITH_API_KEYS"
   ],
-  "snapshot_at": "2026-10-05T22:35:26+00:00"
+  "snapshot_at": "2026-12-11T03:05:55+00:00"
 }

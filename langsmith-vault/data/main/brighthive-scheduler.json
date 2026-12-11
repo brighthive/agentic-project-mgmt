@@ -5,7 +5,7 @@
   "env_var_names": [],
   "graph_aliases": {},
   "host": "https://api.host.langchain.com",
-  "latest_revision_id": "fa6770a8-d610-48f7-bbef-326750f5fe52",
+  "latest_revision_id": "2f270a56-3353-4e5f-933e-df4dbbe0c8a1",
   "name": "brighthive-scheduler",
   "secret_count": 55,
   "secret_names": [
@@ -65,5 +65,5 @@
     "WEBHOOK_SECRET",
     "WHITELISTED_LANGSMITH_API_KEYS"
   ],
-  "snapshot_at": "2026-06-19T15:26:23+00:00"
+  "snapshot_at": "2026-12-11T03:05:56+00:00"
 }
