@@ -76,7 +76,15 @@ def compare_stored_profiles(*, workspace_id: str, table: str, runs_back: int,
 
 **Notable** (advisory, never a failure): a column added or removed, a physical type change, a
 `null_pct` move of 5 points or more, a `distinct_pct` move of 10 points or more, or a row-count
-change of 20% or more. The thresholds are named constants.
+change of 20% or more from a non-zero count. The thresholds are named constants. Table-level
+missing % and duplicate % moves are reported but not flagged. The profiler stores 0 when it
+could not measure a value, so a move away from a stored 0 row count is shown, never flagged.
+
+**Reading the history:** up to `runs_back + 1 + 5` runs are read, re-ordered by run time
+(newest first; a run with no run time is never taken as the newest), and runs that can't be
+parsed are skipped and listed in `skipped_runs`. Column names are compared exactly as stored.
+Each OGM read has a 30 s timeout, and a catalog read that returns any GraphQL error is
+unreadable, never a partial list.
 
 **MCP tool** `compare_profiles` (permission `MCP_READ`):
 
@@ -101,7 +109,7 @@ The chat tool `compare_profiles` calls the same `compare_stored_profiles`. The s
 3. A profile is read only if its asset belongs to the caller's workspace.
 4. IF fewer than `runs_back + 1` profiles exist, THEN THE System SHALL return `not_found` / `not_enough_profiles`, with how many exist and the action to run the profiler, never an empty comparison.
 5. IF the history read fails, THEN THE System SHALL return `error` / `history_unreadable` with an action, never `ok`.
-6. IF one stored profile can't be parsed, THEN THE System SHALL return `error` / `profile_unreadable` naming the run and the action (re-profile), never crash.
+6. IF a stored run can't be parsed, THEN THE System SHALL skip it and list it in `skipped_runs`; IF that leaves fewer than `runs_back + 1` readable runs, THEN THE System SHALL return `error` / `profile_unreadable` naming the run and the action (re-profile), never crash.
 7. A stored profile missing optional fields (no numeric profile, no duplicate stats) still compares: those deltas are left out, the rest is reported.
 8. `notable` is advisory. It never changes `status`.
 
@@ -141,10 +149,15 @@ Feature: Compare a table's profiles over time
     When compare_profiles runs
     Then status is "error", error "history_unreadable", with an action in detail
 
-  Scenario: One stored profile is malformed
-    Given the older stored profile has no dataAssetProfileV2
+  Scenario: Too few readable profiles
+    Given raw.orders has one readable profile and one with no dataAssetProfileV2
     When compare_profiles runs
     Then status is "error", error "profile_unreadable", naming that run
+
+  Scenario: An unreadable run between two readable ones
+    Given three stored runs and the middle one is not JSON
+    When compare_profiles runs
+    Then status is "ok", the newest and oldest are compared, and skipped_runs lists the middle run
 
   Scenario: Compare further back
     Given four stored profiles
@@ -169,7 +182,8 @@ MCP input `{"table": "raw.orders"}` → output (nothing is stored):
   "table": {"row_count": {"before": 118500, "after": 120000, "change": 1500}},
   "columns_added": ["channel"], "columns_removed": ["legacy_code"],
   "column_changes": [{"column": "amount", "notable": true,
-    "null_pct": {"before": 0.5, "after": 12.0}, "mean": {"before": 40.9, "after": 41.2}}]
+    "null_pct": {"before": 0.5, "after": 12.0}, "mean": {"before": 40.9, "after": 41.2}}],
+  "notable_count": 3, "skipped_runs": []
 }}
 ```
 
@@ -203,7 +217,7 @@ None new. Uses stored `AgentCapabilityExecutionNode` profiles and the OGM catalo
 ## 9. Observability Contract
 
 - **Span:** `quality.profile_compare`, attributes `workspace.id`, `quality.asset_id`, `quality.runs_back`, `quality.notable_count`, `quality.caller` (`mcp` | `agent`).
-- **Log events:** `profile_compare.ok`, `profile_compare.not_enough_profiles`, `profile_compare.read_failed`, `profile_compare.profile_unreadable`.
+- **Log events:** `profile_compare.ok`, `profile_compare.table_not_found`, `profile_compare.not_enough_profiles`, `profile_compare.read_failed`, `profile_compare.profile_unreadable`.
 
 ## 10. Test Coverage
 
