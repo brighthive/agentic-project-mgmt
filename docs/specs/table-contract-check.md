@@ -15,7 +15,7 @@ related:
 # Table contract check: one check, every caller
 
 Tickets: BH-1669 (Azure sync), BH-1670 (contract link), BH-1671 (shared check),
-BH-1672 (MCP tools, agent tool, skill), BH-1673 (scheduled checks). Builds on the upstream gate
+BH-1672 (MCP tools, agent tool, skill), BH-1673 (scheduled checks), BH-1674 (documentation stage). Builds on the upstream gate
 spec, [`spec-pipeline-upstream-quality-contracts.md`](spec-pipeline-upstream-quality-contracts.md)
 (#219). Decision record: [ADR-0004](../adr/0004-a-tables-contract-is-held-per-project-and-stage.md).
 
@@ -50,8 +50,14 @@ flowchart LR
 
 - the dq-agent starting from the contract;
 - checks triggered by ADF runs (ADF doesn't yet tell us which tables a run wrote);
-- freshness, completeness and owner fields on the contract;
-- docs-drift checks.
+- freshness, completeness and owner fields on the contract.
+
+**Documentation stage (BH-1674).** R9's fourth stage is documentation, and R10 asks to flag docs
+that drifted. With `include_docs=true` the same call also reads the asset's catalog fields
+(`dataAssets.fields { name dataType description }`, `brightbot/tools/platform_queries.py:342`) and
+compares them with the contract and the real columns. It is a mode of the one check, not a new
+`QualityStage`: the contract linked at the requested stage is the reference, so no platform-core
+change is needed.
 
 ## 2. Interface Contract
 
@@ -62,7 +68,8 @@ flowchart LR
 ```python
 def check_table_contract(
     *, workspace_id: str, table: TableRef, stage: QualityStage,
-    project_id: str | None, sources: UpstreamGatePort,
+    project_id: str | None, sources: UpstreamGatePort, caller: ContractCaller,
+    include_docs: bool = False,
 ) -> ContractReport: ...
 
 @dataclass(frozen=True, slots=True)
@@ -84,8 +91,10 @@ class ContractReport:
 
 `GateFinding.kind` keeps its existing values (`upstream_contracts.py:16`): `missing_column`,
 `type_mismatch`, `rule_failed`, `rule_error`, `asset_not_found`, `contract_not_found`,
-`introspection_failed` and `wrong_warehouse`. Every finding carries `suggested_fix` and
-`fix_source`.
+`introspection_failed` and `wrong_warehouse`. The documentation stage adds `undocumented_column`
+(a contract column with no catalog description), `stale_doc_column` (the catalog documents a column
+the table no longer has) and `doc_type_mismatch` (the catalog `dataType` disagrees with the contract
+type). Every finding carries `suggested_fix` and `fix_source`.
 
 `UpstreamGatePort` (moved from `workflow_agent/upstream_quality_runtime.py:77` to
 `brightbot/quality/`) gains:
@@ -93,6 +102,8 @@ class ContractReport:
 ```python
 def table_contracts(self, *, workspace_id: str, asset_id: str,
                     project_id: str | None, stage: QualityStage) -> list[LinkedContract]: ...
+def asset_field_docs(self, *, workspace_id: str, asset_id: str) -> list[FieldDoc] | None: ...
+    # FieldDoc(name, data_type, description); None means the read failed
 ```
 
 **platform-core GraphQL:**
@@ -115,7 +126,7 @@ stores `inputSchemaIds: [ID!]` in place of `inputSchemas: [String!]`.
 
 | Tool | Permission | Input | Output |
 |---|---|---|---|
-| `check_table_contract` | `MCP_READ` | `table`, `stage`, `project_id?` | `ContractReport` as JSON |
+| `check_table_contract` | `MCP_READ` | `table`, `stage`, `project_id?`, `include_docs=false` | `ContractReport` as JSON |
 | `bind_table_contract` | governance write, preview then confirm | `table`, `schema`, `stage`, `project_id`, `confirm=false` | `status: preview\|applied`, the link |
 
 The agent tool `check_table_contract` calls the same function. The skill
@@ -134,6 +145,8 @@ The agent tool `check_table_contract` calls the same function. The skill
 8. Binding is idempotent per (asset, project, stage): re-binding updates the link and never creates a second one.
 9. Scheduled-check alerts carry `stage`. The idempotency key covers asset, contract version, stage and run.
 10. The gate's callback shape and `blockOnFailure` behavior are unchanged.
+11. IF `include_docs` is true and the catalog fields can't be read, THEN THE System SHALL return an `introspection_failed` finding, never a pass. With `include_docs` false the catalog is not read.
+12. Doc findings never change the gate: the pipeline gate calls with `include_docs=false`. The scheduled check calls with `include_docs=true`.
 
 ## 4. Acceptance Criteria
 
@@ -193,6 +206,24 @@ Feature: Check a table against its contract
     When the run completes
     Then a contract_not_bound event is logged and counted, and no contract alert is sent
 
+  Scenario: Documentation matches the contract
+    Given the contract has order_id:string, amount:number
+    And the catalog documents order_id (varchar) and amount (decimal), both with descriptions
+    When the check runs with include_docs=true
+    Then the report passes with 0 findings
+
+  Scenario: Docs drifted from the table
+    Given the contract has order_id and amount, and amount has no catalog description
+    And the catalog still documents legacy_code, which the warehouse table no longer has
+    When the check runs with include_docs=true
+    Then one finding is "undocumented_column" for amount
+    And one finding is "stale_doc_column" for legacy_code
+
+  Scenario: Catalog unreadable
+    Given the catalog fields read fails
+    When the check runs with include_docs=true
+    Then one finding has kind "introspection_failed" and the report does not pass
+
   Scenario: The pipeline gate behaves as before
     Given a spec-applied pipeline whose inputs are linked at PRE_ELT
     When its "Validate upstream sources" step runs
@@ -222,6 +253,23 @@ Feature: Check a table against its contract
 }
 ```
 
+**Documentation stage: `include_docs=true` (docs drifted).** Input adds `"include_docs": true`. The
+check only reads; nothing is stored.
+
+```json
+{
+  "asset_id": "da-91c2", "fqn": "raw.orders", "stage": "POST_ELT", "passed": false,
+  "contracts_checked": [{"schema_id": "sch-44b0", "name": "orders_output", "pinned_version": 2, "current_version": 2}],
+  "rules_ran": 0,
+  "findings": [
+    {"kind": "undocumented_column", "fqn": "raw.orders", "column": "amount", "expected": "a description", "actual": "",
+     "suggested_fix": "Write a description for this column, or ask the governance agent to draft one.", "fix_source": "default"},
+    {"kind": "stale_doc_column", "fqn": "raw.orders", "column": "legacy_code", "expected": "a column in the table", "actual": "documented only",
+     "suggested_fix": "Remove the column from the catalog docs, or restore it in the table if it was dropped by mistake.", "fix_source": "default"}
+  ]
+}
+```
+
 **`bindTableContract`: stored before → after.**
 
 ```text
@@ -239,7 +287,7 @@ after:  (DataAsset da-91c2)-[:HAS_CONTRACT {projectId:"prj-7f3a", stage:"PRE_ELT
 
 - The dq-agent and the ADF trigger (next slice).
 - Freshness, completeness, owner and PII on the contract.
-- Docs-drift checks.
+- Writing or fixing descriptions (the governance description agent does that).
 - Power BI.
 - A webapp UI.
 
@@ -275,7 +323,8 @@ binding needs project-update rights.
 ## 9. Observability Contract
 
 - **Span:** `quality.contract_check`, with attributes `workspace.id`, `quality.stage`, `quality.asset_id`, `quality.contracts_checked`, `quality.finding_count` and `quality.caller` (`gate` | `mcp` | `agent` | `schedule`).
-- **Log events:** `contract_check.passed`, `contract_check.failed`, `contract_check.not_bound` and `contract_check.read_failed`.
+- **Attribute (documentation stage):** `quality.include_docs`.
+- **Log events:** `contract_check.passed`, `contract_check.failed`, `contract_check.not_bound`, `contract_check.read_failed` and `contract_check.docs_drift`.
 - **Metric:** a `contract_not_bound` count per scheduled run.
 
 ## 10. Test Coverage
@@ -284,7 +333,7 @@ binding needs project-update rights.
 - **brightbot/evals:**
   - L0: MCP tool input and output shapes (both tools);
   - L1: the supervisor routes "is raw.orders OK against its contract?" to the tool or skill;
-  - L2: Invariants 3, 5, 6, 8, 9 and the §9 log events.
+  - L2: Invariants 3, 5, 6, 8, 9, 11, 12 and the §9 log events.
 - **platform-core:** jest cases for `bindTableContract` (idempotent, forbidden, cross-workspace refused) and for `tableContracts` filters.
 - **Real behavior on bh-demo (Synapse):**
   1. Bind a Cedar & Crest source table over MCP.
