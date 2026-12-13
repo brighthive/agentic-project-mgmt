@@ -54,8 +54,8 @@ flowchart LR
 
 **Documentation stage (BH-1674).** R9's fourth stage is documentation, and R10 asks to flag docs
 that drifted. With `include_docs=true` the same call also reads the asset's catalog fields
-(`dataAssets.fields { name dataType description }`, `brightbot/tools/platform_queries.py:342`) and
-compares them with the contract and the real columns. It is a mode of the one check, not a new
+(`dataAssets.fields { name dataType description }`, only those fields) and compares them with every
+linked contract and the real columns. Docs problems are warnings: reported, never failing the check. It is a mode of the one check, not a new
 `QualityStage`: the contract linked at the requested stage is the reference, so no platform-core
 change is needed.
 
@@ -145,7 +145,7 @@ The agent tool `check_table_contract` calls the same function. The skill
 8. Binding is idempotent per (asset, project, stage): re-binding updates the link and never creates a second one.
 9. Scheduled-check alerts carry `stage`. The idempotency key covers asset, contract version, stage and run.
 10. The gate's callback shape and `blockOnFailure` behavior are unchanged.
-11. IF `include_docs` is true and the catalog fields can't be read, THEN THE System SHALL return an `introspection_failed` finding, never a pass. With `include_docs` false the catalog is not read.
+11. Documentation problems are **warnings**, never findings: they ride in `ContractReport.warnings` and the alert, and never change `passed` or the alert status. `docs_current` is `true`, `false`, or `null` when the docs were not asked for or could not be read. IF the catalog fields can't be read or the table isn't synced, THEN THE System SHALL return one `docs_unavailable` warning and `docs_current: null`, never `true`. A catalog outage never fails the check. With `include_docs` false the catalog is not read.
 12. Doc findings never change the gate: the pipeline gate calls with `include_docs=false`. The scheduled check calls with `include_docs=true`.
 
 ## 4. Acceptance Criteria
@@ -216,13 +216,14 @@ Feature: Check a table against its contract
     Given the contract has order_id and amount, and amount has no catalog description
     And the catalog still documents legacy_code, which the warehouse table no longer has
     When the check runs with include_docs=true
-    Then one finding is "undocumented_column" for amount
-    And one finding is "stale_doc_column" for legacy_code
+    Then the report passes with 0 findings and docs_current false
+    And one warning is "undocumented_column" for amount
+    And one warning is "stale_doc_column" for legacy_code
 
   Scenario: Catalog unreadable
     Given the catalog fields read fails
     When the check runs with include_docs=true
-    Then one finding has kind "introspection_failed" and the report does not pass
+    Then one warning has kind "docs_unavailable", docs_current is null, and the contract verdict is unchanged
 
   Scenario: The pipeline gate behaves as before
     Given a spec-applied pipeline whose inputs are linked at PRE_ELT
@@ -258,10 +259,11 @@ check only reads; nothing is stored.
 
 ```json
 {
-  "asset_id": "da-91c2", "fqn": "raw.orders", "stage": "POST_ELT", "passed": false,
+  "asset_id": "da-91c2", "fqn": "raw.orders", "stage": "POST_ELT", "passed": true, "docs_current": false,
   "contracts_checked": [{"schema_id": "sch-44b0", "name": "orders_output", "pinned_version": 2, "current_version": 2}],
   "rules_ran": 0,
-  "findings": [
+  "findings": [],
+  "warnings": [
     {"kind": "undocumented_column", "fqn": "raw.orders", "column": "amount", "expected": "a description", "actual": "",
      "suggested_fix": "Write a description for this column, or ask the governance agent to draft one.", "fix_source": "default"},
     {"kind": "stale_doc_column", "fqn": "raw.orders", "column": "legacy_code", "expected": "a column in the table", "actual": "documented only",
