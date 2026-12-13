@@ -82,7 +82,7 @@ could not measure a value, so a move away from a stored 0 row count is shown, ne
 
 **Reading the history:** up to `runs_back + 1 + 5` runs are read, re-ordered by run time
 (newest first; a run with no run time is never taken as the newest), and runs that can't be
-parsed are skipped and listed in `skipped_runs`. Column names are compared exactly as stored.
+parsed are skipped; `skipped_runs` lists the ones passed over inside the compared window, and `profiles_found` counts readable runs. Column names are compared exactly as stored.
 Each OGM read has a 30 s timeout, and a catalog read that returns any GraphQL error is
 unreadable, never a partial list.
 
@@ -100,7 +100,7 @@ comparison: ProfileComparison | null
 ```
 
 The chat tool `compare_profiles` calls the same `compare_stored_profiles`. The skill
-`brightbot/skills/system/profile-history/SKILL.md` has `affinity: [supervisor, analyst]`.
+`brightbot/skills/system/profile-history/SKILL.md` has `affinity: [supervisor]` (the supervisor holds the chat tool).
 
 ## 3. Invariants
 
