@@ -104,9 +104,9 @@ data or replacing their tools.
 |---|---|---|---|---|
 | R1 | Profiling | ✅ | Yes | Agents profile every column and score it; profile history is a follow-up |
 | R2 | Issue detection | ✅ | Yes | Real issues found on Cedar & Crest; baseline anomaly detection built, not switched on |
-| R3 | Continuous monitoring | ✅ | Partly | Scheduled checks proven; ADF watching and per-asset access added; Spark not covered |
+| R3 | Continuous monitoring | ✅ | Yes (ADF on a test factory) | Scheduled checks, ADF watching and per-asset access all proven on bh-demo; Spark Streaming and Databricks out of scope for the demo |
 | R4 | Data engineering | ✅ | Yes | Spec → 42-step pipeline, 41/42 green on Synapse |
-| R5 | Quality rules | ✅ | Partly | From profiles (proven), contracts and findings (built) |
+| R5 | Quality rules | ✅ | Yes | From profiles, contracts and findings, plus a bound contract checked at a stage, all run on bh-demo |
 | R6 | Remediation | ✅ | Partly | SQL repair proven; review gates that wait, approved fixes and quarantine deployed |
 | R7 | Metadata curation | 🟡 | Yes | Descriptions and PII review work; no business glossary yet |
 | R8 | Data modelling | 🟡 | Yes (marts) | Marts built; CDM mapping and Power BI semantic models not built |
@@ -143,8 +143,11 @@ A ✅ with Proven on Azure "Partly" means the core of the capability has run on 
   - **new:** the watchdog polls ADF pipeline runs and raises an `adf_pipeline_failure` alert (brightbot #1285, platform-core #1473);
   - **new:** per-asset access grants for read, update and run, admin-only, time-limited and audited (platform-core #1474);
   - the watchdog also covers dbt, SQL Server and Databricks jobs.
-- **Not yet proven:** no Data Factory or Databricks workspace is connected to bh-demo, so those watchers haven't run against a real job.
-- **Missing:** Spark Streaming.
+- **Proven on bh-demo (14 Dec):**
+  - **ADF:** the deployed watchdog detected a deliberately failing pipeline on a real Data Factory and published the alert (2 signals, 2 published). The factory was a test one, not NUSA's. It needs a `services.adf` secret in the workspace (tenant, client id and secret, subscription, resource group, factory name); a workspace without it is skipped.
+  - **Per-asset grants:** with the deployed code against the real Neo4j, a viewer was blocked, allowed on the one granted asset (`decidedBy: grant`), still blocked on another asset, and blocked again after revoke; a second viewer stayed blocked. A grant only counts after the tenant and resource-in-workspace checks, only for members, lasts at most 365 days, and an admin can't grant access they don't hold. Limits: read, update and run only (no delete or create), five resource kinds, and no UI or MCP tool yet (GraphQL only). The check ran the decision engine in the pod, not an end-to-end user request.
+  - **Synapse watchdog:** the query timeout is now applied after connecting, so a healthy Synapse is no longer reported as Down (brightbot #1295).
+- **Out of scope for the demo:** Spark Streaming and the Databricks source (Spark Streaming is covered only when it runs as Databricks jobs; the Databricks source is untested on Azure).
 
 ### R4. Data engineering: ✅
 
@@ -159,7 +162,17 @@ A ✅ with Proven on Azure "Partly" means the core of the capability has run on 
   - **new:** rules from agent findings (brightbot #1287);
   - **new:** key-column rules registered from a spec, running before transforms (platform-core #1456);
   - staged rules attached to assets, groups, tags or transformations (ADR-0001).
-- **Follow-up:** run the contract and findings paths on Azure. Generating dbt tests from these rules is in review (brightbot #1281).
+- **Proven on bh-demo (14 Dec):**
+  - **Findings to rules:** three findings on `cc_pos.transactions` (duplicate `txn_id`, missing `txn_id`, row count under 100,000) became a contract and three CRITICAL rules. Saving created the one new draft rule, and a replay with the same idempotency key returned the same rule id with no duplicate. This also confirms the Azure table-name fix.
+  - **Stored contract, bind and check:** a test input schema built from the table's 11 columns was bound to `cc_pos.transactions` at PRE_ELT in the Cedar & Crest project (`bind_table_contract`, #1303), and `check_table_contract` found it and passed the column check. With the uniqueness rule activated, the same check ran it (`rules_ran: 1`) and failed it on the real duplicate `txn_id` values. Before the bind it correctly said "contract not found".
+  - Getting there took three brightbot fixes (#1313, #1314, #1315): read the contract through OGM when the service identity is refused, use the right OGM edge shape, and read with the caller's own token on the MCP check, because the schema text is held in the schema registry.
+- **Follow-up:**
+  - The pipeline gate and the scheduled quality run still read contracts with the background service identity (`950a5235…`), which holds no workspace role on bh-demo, so Platform Core refuses it. They need that identity given a role, or the platform to accept it, before they can read contracts held in the registry. Until then the MCP check works and the gate and the schedule do not.
+  - The save preview doesn't compare with rules that already exist (it listed all three rules as new although two did), so confirming would add duplicate drafts. Idempotency is per call key, not per rule.
+  - The rule generator takes the contract in the call; it does not yet read the stored contract.
+  - Agents don't call the findings tool on their own.
+  - Nothing yet blocks a step on a failing ELT or POST_ELT rule.
+  - Generating dbt tests from these rules is in review (brightbot #1281).
 
 ### R6. Remediation: ✅
 
@@ -225,7 +238,7 @@ and PII tags.
 | Azure Synapse | ✅ | Yes | All Cedar & Crest work. Outputs land in `dbo.bh_<project>_*`; NUSA must agree a schema |
 | Azure Databricks | ✅ | Not yet | SQL connection (Delta, UC), catalog connector, job watcher |
 | Unity Catalog | 🟡 | Not yet | Lineage reader built; UC metadata not synced into the catalog |
-| ADF | 🟡 | Not yet | Run and failure watching (R3); no lineage |
+| ADF | 🟡 | Test factory | Run and failure watching proven on a test factory (R3), not NUSA's; no lineage |
 | ADLS Gen2 | ❌ | — | Reachable privately; no tool reads files directly |
 | Spark Streaming | ❌ | — | — |
 | Power BI | ❌ | — | — |
@@ -266,6 +279,8 @@ and PII tags.
 
 A two-part status in the 3 Dec column (such as ✅ / 🟡) is the audit's own rating: part met, part partly met.
 
+**Since 10 Dec (updated 14 Dec):** R3 and R5 were re-run on bh-demo and now carry live evidence (see their sections). The Azure agent line moved: brightbot, platform-core and the webapp now deploy to Azure from `develop`, and the Azure branches are archives. One open issue came out of it: the pipeline gate and the scheduled quality run need the background service identity given a workspace role before they can read contracts (R5 follow-up).
+
 **Corrections to the 3 Dec audit:**
 
 - **PR numbers:** five PRs it cites were closed and re-opened under new numbers.
@@ -287,7 +302,7 @@ A two-part status in the 3 Dec column (such as ✅ / 🟡) is the audit's own ra
 |---|---|---|
 | Data residency answer (R12) | Not started | Write where orchestration, models, prompts and traces run; decide on running in Nestlé's tenant and on LangSmith (off or self-hosted) |
 | Databricks and UC on Azure (R11) | Built, not run | Connect a Databricks SQL warehouse to bh-demo; run profile, quality agent and a pipeline on Delta tables; sync UC metadata |
-| Contracts v1 (R9) | Pieces built | One contract object that the upstream gate and rule tools read from |
+| Contracts v1 (R9) | Stored contract built and proven over MCP on bh-demo | Give the service identity a workspace role so the gate and the schedule can read contracts; have the rule generator read the stored contract |
 | Quarantine and approval (R6) | Deployed | Merge platform-core #1475 and #1476; re-run Cedar & Crest Act 3 on Azure |
 
 Re-running Cedar & Crest Act 3 on Azure with the upstream gate switched on proves R5, R6 and
