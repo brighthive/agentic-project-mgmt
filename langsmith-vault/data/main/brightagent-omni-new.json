@@ -5,7 +5,7 @@
   "env_var_names": [],
   "graph_aliases": {},
   "host": "https://api.host.langchain.com",
-  "latest_revision_id": "7cb85168-d33a-4907-ad80-033b3f0d44d7",
+  "latest_revision_id": "1e3bb210-0476-4382-b2b7-e1798cb187c8",
   "name": "brightagent-omni-new",
   "secret_count": 32,
   "secret_names": [
@@ -42,5 +42,5 @@
     "USER_POOL_CLIENT_ID",
     "USER_POOL_ID"
   ],
-  "snapshot_at": "2026-06-19T15:26:25+00:00"
+  "snapshot_at": "2026-12-11T03:08:04+00:00"
 }

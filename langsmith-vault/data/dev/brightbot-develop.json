@@ -5,7 +5,7 @@
   "env_var_names": [],
   "graph_aliases": {},
   "host": "https://api.host.langchain.com",
-  "latest_revision_id": "f8e153b2-2a7f-4df7-b43b-7faab9eaece2",
+  "latest_revision_id": "bd3ecdb3-18b4-410b-85d3-0434c7a95e83",
   "name": "brightbot-develop",
   "secret_count": 61,
   "secret_names": [
@@ -71,5 +71,5 @@
     "_GITHUB_APP_ID",
     "_GITHUB_REPO_NAME"
   ],
-  "snapshot_at": "2026-06-19T15:26:22+00:00"
+  "snapshot_at": "2026-12-11T03:08:01+00:00"
 }
