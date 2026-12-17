@@ -138,6 +138,11 @@ When the spec gives no guidance for a finding, the gate uses the default for its
 8. **INV-UQC-8 (Exact Asset Resolution)**: Input FQNs SHALL resolve to a `DataAsset` by schema-qualified name at a dot boundary, or by a bare table name that no schema contradicts and only one asset carries (never substring), and warehouse introspection SHALL only run on FQN parts that are plain SQL identifiers.
 9. **INV-UQC-9 (Asset-Scoped dbt Sync)**: `draft_upstream_dbt_checks` SHALL compile only the active `PRE_ELT` rules bound to the drafted table's asset (schema must agree), and SHALL return an error (never an invented contract) when the named `INPUT` schema does not exist.
 10. **INV-UQC-10 (Every Finding Says How To Fix It)**: Every gate violation SHALL be reported as a typed finding with a non-empty `suggested_fix`; spec-authored guidance (`fix_source: "spec"`) SHALL take precedence over the per-kind default.
+11. **INV-UQC-11 (Three Verdicts)**: Every table check SHALL report `verdict` as `passed`, `failed` or `not_checked`. `failed` SHALL mean at least one violation (`missing_column`, `type_mismatch`, `rule_failed`). `not_checked` SHALL mean a read failed (`rule_error`, `asset_not_found`, `introspection_failed`, `wrong_warehouse`) or nothing was checked (no contract compared and no rule evaluated). Anything else is `passed`. (BH-1677)
+12. **INV-UQC-12 (Unknown Is Its Own Answer)**: Read failures and coverage gaps (`contract_not_found`, `no_rules`) SHALL be reported as `warnings` with a `suggested_fix`, never as violations. A catalog or warehouse error SHALL become a `not_checked` report with a `read_failed` warning, never an exception that fails the step. An audit gate SHALL complete `SUCCESS`; a hard gate SHALL complete `FAILED` when any input is `failed` or `not_checked` (unknown never passes a hard gate) and its error message SHALL say which inputs could not be checked and why. A scheduled alert SHALL turn FAILED only on violations. (BH-1677)
+13. **INV-UQC-13 (Name The Rule)**: A failed rule SHALL be one `rule_failed` finding naming the rule, its column, its severity, rows checked and rows failing. A rule that could not be evaluated SHALL be a `rule_error` warning naming the rule, never a failure. (BH-1677)
+14. **INV-UQC-14 (Stage From The Step)**: The gate SHALL check the stage named in `agentPayload.stage` (`PRE_ELT` when absent, `POST_ELT` accepted), and the scheduled check SHALL compare contracts linked at `PRE_ELT` and at `POST_ELT`. (BH-1678)
+15. **INV-UQC-15 (Gate Really Waits)**: WHILE an `upstream_quality_gate` step has not called back, THE System SHALL NOT start any step downstream of it. (BH-1679)
 
 ## Acceptance Criteria (Gherkin)
 
@@ -181,7 +186,43 @@ Feature: Upstream quality contracts and dual GX + dbt enforcement on Spec-Driven
     Given an applied upstream_quality_gate step
     When the warehouse or GraphQL lookup raises during evaluation
     Then the step callback is sent with status FAILED and the error message
+
+  Scenario: A table with no contract and passing rules passes with a warning
+    Given raw.orders has two PRE_ELT rules that pass and no contract linked at PRE_ELT
+    When the table is checked at PRE_ELT
+    Then verdict is passed with one contract_not_found warning and no findings
+    And a hard gate completes SUCCESS
+
+  Scenario: An unreadable table is not checked, not failed
+    Given raw.orders has a contract linked at PRE_ELT and its columns cannot be read
+    When the table is checked at PRE_ELT
+    Then verdict is not_checked with an introspection_failed warning that carries a fix
+    And a hard gate completes SUCCESS and lists the warning
+
+  Scenario: A failed rule names the rule, column and rows
+    Given the rule "email not null" on raw.customers fails 12 of 1000 rows
+    When the table is checked at PRE_ELT
+    Then verdict is failed with one rule_failed finding for rule "email not null", column email, actual "12 of 1000 rows failed (98.8% pass)"
 ```
+
+### Example report (synthetic example — real `ContractReport.as_dict()` shape, `brightbot/quality/contract_check.py`)
+
+Input: `check_table_contract(table="raw.customers", stage="PRE_ELT")`; rule "email not null" fails 12 of 1000 rows; contract `customers_input@2` matches. The check writes nothing of its own.
+
+```json
+{
+  "fqn": "raw.customers", "stage": "PRE_ELT", "verdict": "failed",
+  "contracts_checked": [{"schema_id": "sch-44b0", "name": "customers_input", "pinned_version": 2, "current_version": 2}],
+  "rules_ran": 1,
+  "findings": [{"kind": "rule_failed", "rule": "email not null", "severity": "ERROR", "column": "email",
+                "expected": "email not null passes at PRE_ELT", "actual": "12 of 1000 rows failed (98.8% pass)",
+                "suggested_fix": "Fix the offending rows at the source; if the rule is wrong, edit or pause it.",
+                "fix_source": "default"}],
+  "warnings": []
+}
+```
+
+Error case (catalog unreachable): `"verdict": "not_checked"`, `"findings": []`, `"warnings": [{"kind": "read_failed", "actual": "list_assets unavailable", "suggested_fix": "The catalog or warehouse could not be reached; retry shortly, then check the connection."}]`. Audit gate step: `SUCCESS`. Hard gate step: `FAILED`, `errorMessage` = `not checked read_failed raw.customers: The catalog or warehouse could not be reached; …`.
 
 ## Areas Involved
 
