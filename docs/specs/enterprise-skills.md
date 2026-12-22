@@ -2,7 +2,8 @@
 title: "Enterprise Skills — customer-owned skills for BrightAgent and its subagents"
 epic: "BH-XXX"
 author: "Marwan Samih"
-status: "Draft"
+status: "Partial"
+roadmap: "enterprise-skills.md#implementation-status-branch-featenterprise-skills-2026-12-22"
 created: "2026-12-22"
 generates: "epic"
 tags: [skills, brightagent, subagents, governance, multi-tenant]
